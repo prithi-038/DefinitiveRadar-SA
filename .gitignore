@@ -1,0 +1,10 @@
+build/
+*.log
+*.pch
+*.obj
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.asi
+*.fxo
