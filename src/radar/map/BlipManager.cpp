@@ -13,6 +13,7 @@
 #include "CFileLoader.h"
 #include "CRadar.h"
 #include "CSprite2d.h"
+#include "CTxdStore.h"
 #include "RenderWare.h"
 #include "RadarGeometry.h"
 #include "MathUtils.h"
@@ -263,6 +264,26 @@ LPDIRECT3DTEXTURE9 BlipManager::LoadAuxTextureFromTxd(const char* texName)
             m_auxTextures[2] = ConvertRwTexture(rwTex);
         return m_auxTextures[2];
     }
+
+    return ConvertRwTexture(rwTex);
+}
+
+LPDIRECT3DTEXTURE9 BlipManager::LoadTextureFromTxdSlot(const char* txdName, const char* texName)
+{
+    if (!m_pDevice || !txdName || !texName)
+        return nullptr;
+
+    const int slot = CTxdStore::FindTxdSlot(txdName);
+    if (slot == -1 || !CTxdStore::ms_pTxdPool)
+        return nullptr;
+
+    TxdDef* txd = CTxdStore::ms_pTxdPool->GetAt(slot);
+    if (!txd || !txd->m_pRwDictionary)
+        return nullptr;
+
+    RwTexture* rwTex = RwTexDictionaryFindNamedTexture(txd->m_pRwDictionary, texName);
+    if (!rwTex)
+        return nullptr;
 
     return ConvertRwTexture(rwTex);
 }
@@ -537,18 +558,63 @@ void BlipManager::DrawBlipsToRenderTarget(const StockRadarPlane& plane, DxDrawPr
         });
     }
 
-    // Draw player arrow last so it always renders on top of other blips in the RT.
-    if (player)
-    {
-        const CVector pos = player->GetPosition();
-        const float angle = centreSpriteAngle(player, false);
-        drawAtWorld(pos.x, pos.y, false, [&](float px, float py, float fade) {
-            const DWORD color = D3DCOLOR_ARGB((BYTE)(255.0f * fade), 255, 255, 255);
-            drawSprite(RADAR_SPRITE_CENTRE, px, py, spriteSize, angle, color);
-        });
-    }
+    // Player arrow is drawn in DrawPlayerArrowOverlay() after RenderRadarSprites()
+    // so it always stays on top of mission marker / legend / waypoint blips.
 
     PopDeIcons();
+}
+
+void BlipManager::DrawPlayerArrowOverlay(const StockRadarPlane& plane)
+{
+    if (!plane.use3D || plane.sizeX < 1.0f || plane.sizeY < 1.0f || !CRadar::RadarBlipSprites)
+        return;
+
+    CPed* player = FindPlayerPed();
+    if (!player)
+        return;
+
+    const CVector pos = player->GetPosition();
+    D3DXVECTOR3 radarPos;
+    RadarGeometry::WorldToRadarPos(pos.x, pos.y, radarPos);
+
+    float px = 0.0f;
+    float py = 0.0f;
+    if (!RadarGeometry::WorldToCircleScreen(
+            radarPos, plane.cameraPos, plane.cameraRot,
+            plane.fov, plane.nearPlane, plane.farPlane,
+            plane.sizeX, plane.sizeY, plane.rtWidth, plane.rtHeight,
+            plane.cx, plane.cy, px, py, plane.projectionAspect))
+        return;
+
+    const bool useSquare = !plane.shapeCircle;
+    const float halfX = (plane.halfX > 1.0f) ? plane.halfX : (plane.sizeX * 0.5f);
+    const float halfY = (plane.halfY > 1.0f) ? plane.halfY : (plane.sizeY * 0.5f);
+    if (!RadarGeometry::IsInsideOrbit(px, py, plane.cx, plane.cy, halfX, halfY, useSquare))
+        RadarGeometry::ClampToOrbit(px, py, plane.cx, plane.cy, halfX, halfY, px, py, useSquare);
+
+    float heading = 0.0f;
+    if (!GameState::IsPedInVehicleTransition(player))
+    {
+        __try { heading = FindPlayerHeading(0); }
+        __except (EXCEPTION_EXECUTE_HANDLER) { heading = player->GetHeading(); }
+    }
+    else
+    {
+        heading = player->GetHeading();
+    }
+
+    constexpr float kPi = 3.14159265f;
+    const float angle = heading + plane.yaw + kPi;
+    const unsigned int half = static_cast<unsigned int>((std::max)(4.0f, BlipManager::GetStockSpriteDiameterPx(1.0f) * 0.5f + 0.5f));
+
+    CRadar::DrawRotatingRadarSprite(
+        &CRadar::RadarBlipSprites[RADAR_SPRITE_CENTRE],
+        px,
+        py,
+        angle,
+        half,
+        half,
+        CRGBA(255, 255, 255, 255));
 }
 
 void BlipManager::PushDeIcons()

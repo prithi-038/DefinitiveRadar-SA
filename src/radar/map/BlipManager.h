@@ -30,6 +30,7 @@ public:
     LPDIRECT3DTEXTURE9 GetStockSpriteTexture(int spriteId);
     LPDIRECT3DTEXTURE9 GetOwnedSpriteTexture(int spriteId);
     LPDIRECT3DTEXTURE9 LoadAuxTextureFromTxd(const char* texName);
+    LPDIRECT3DTEXTURE9 LoadTextureFromTxdSlot(const char* txdName, const char* texName);
 
     void DrawStockOverlay(const StockRadarPlane& plane, bool gangZones);
 
@@ -37,6 +38,9 @@ public:
     void DrawBlipsToRenderTarget(const StockRadarPlane& plane, DxDrawPrimitives* draw,
                                  float hudRadarSizeX, float defaultSpriteSize,
                                  bool previewPedOnly = false);
+
+    // Draw player arrow using RenderWare on top of HUD overlay blips (mission markers, waypoints, orbit indicators).
+    void DrawPlayerArrowOverlay(const StockRadarPlane& plane);
 
     static void PushDeIcons();
     static void PopDeIcons();

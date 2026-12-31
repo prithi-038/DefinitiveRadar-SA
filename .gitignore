@@ -1,5 +1,10 @@
 build/
+out/
+.vs/
+CMakeUserPresets.json
 *.log
+*.dmp
+*.bak
 *.pch
 *.obj
 *.pdb
@@ -8,3 +13,4 @@ build/
 *.lib
 *.asi
 *.fxo
+*.user

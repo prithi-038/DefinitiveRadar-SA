@@ -1,8 +1,8 @@
 /*****************************************************************************
  *
- *  PROJECT:     DefinitiveRadar-SA
+ *  PROJECT:     DefinitiveUI-SA
  *  FILE:        src/Main.cpp
- *  PURPOSE:     Standalone radar-only plugin entry point (trimmed from The-Definitive-UI)
+ *  PURPOSE:     Unified radar + top-right HUD plugin entry point (GTA SA 1.0 US)
  *
  *****************************************************************************/
 
@@ -14,11 +14,12 @@
 #include "HookManager.h"
 #include "Radar.h"
 #include "GpsRender.h"
+#include "TopRightHud.h"
 
-class DefinitiveRadarSA
+class DefinitiveUISA
 {
 public:
-    DefinitiveRadarSA()
+    DefinitiveUISA()
     {
         s_self = this;
         CrashDump::Install();
@@ -32,6 +33,16 @@ public:
 
             if (RadarConfig::GetRadarRender())
                 EnsureRadarGpu();
+
+            TopRightHud::OnInitRw();
+        };
+
+        plugin::Events::initScriptsEvent += []() {
+            TopRightHud::OnInitScripts();
+        };
+
+        plugin::Events::drawHudEvent += []() {
+            TopRightHud::OnDrawHud();
         };
 
         plugin::Events::shutdownRwEvent += [this]() { Shutdown(); };
@@ -42,7 +53,7 @@ public:
         };
     }
 
-    ~DefinitiveRadarSA()
+    ~DefinitiveUISA()
     {
         Shutdown();
         if (s_self == this)
@@ -50,7 +61,7 @@ public:
     }
 
 private:
-    static DefinitiveRadarSA* s_self;
+    static DefinitiveUISA* s_self;
 
     static void DrawRadarImpl()
     {
@@ -126,6 +137,6 @@ private:
     Config      m_config;
     HookManager m_hookManager;
     Radar       m_radar;
-} gDefinitiveRadarSA;
+} gDefinitiveUISA;
 
-DefinitiveRadarSA* DefinitiveRadarSA::s_self = nullptr;
+DefinitiveUISA* DefinitiveUISA::s_self = nullptr;

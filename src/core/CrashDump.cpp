@@ -50,7 +50,7 @@ namespace
         GetLocalTime(&st);
         const int n = _snwprintf_s(
             out, outChars, _TRUNCATE,
-            L"%.*sThe-Definitive-UI-crash-%04u%02u%02u-%02u%02u%02u.dmp",
+            L"%.*sDefinitiveUI-SA-crash-%04u%02u%02u-%02u%02u%02u.dmp",
             static_cast<int>(slash - modulePath), modulePath,
             st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond);
         return n > 0;

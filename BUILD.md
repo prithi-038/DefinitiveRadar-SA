@@ -1,34 +1,31 @@
-# Building DefinitiveRadar-SA.asi
+# Building DefinitiveUI-SA.asi
 
-Target: **Win32 / x86** DLL renamed to `DefinitiveRadar-SA.asi` for **GTA San Andreas 1.0 US**.
-
-> **Note:** Not yet compiled in this environment (`cmake`, `ninja`, `msbuild`, `cl`, `PLUGIN_SDK_DIR`, and `DXSDK_DIR` are not installed here).
+Target: **Win32 / x86** DLL renamed to `DefinitiveUI-SA.asi` for **GTA San Andreas 1.0 US** (`/MT` static CRT, C++23).
 
 ## Prerequisites
-1. **Visual Studio 2022** with *Desktop development with C++* (x86/Win32 toolset) and **CMake 3.20+**.
+1. **Visual Studio 2022 Build Tools** (or VS 2022) with *Desktop development with C++* (x86/Win32 toolset), **CMake 3.20+**, and **Ninja** (recommended).
 2. **plugin-sdk** (built for `GTASA` Release/Debug x86) — set `PLUGIN_SDK_DIR`.
 3. **DirectX SDK (June 2010)** (`d3d9.h`, `d3dx9.h`, `Lib/x86/d3dx9.lib`) — set `DXSDK_DIR`.
-4. **safetyhook** (`safetyhook.hpp` + Zydis if required by your copy) — pass `-DSAFETYHOOK_DIR=...`.
-5. **stb_image.h** — pass `-DSTB_DIR=...`.
+4. `safetyhook.hpp` is already bundled inside `plugin-sdk`.
 
-## CMake Build (Win32)
-```powershell
-cmake -S . -B build -G "Visual Studio 17 2022" -A Win32 `
-  -DPLUGIN_SDK_DIR="C:\path\to\plugin-sdk" `
-  -DDXSDK_DIR="C:\Program Files (x86)\Microsoft DirectX SDK (June 2010)" `
-  -DSAFETYHOOK_DIR="C:\path\to\safetyhook" `
-  -DSTB_DIR="C:\path\to\stb"
-
+## CMake Build (Ninja, Win32 x86 Developer Prompt)
+```bat
+call "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars32.bat"
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release ^
+  -DPLUGIN_SDK_DIR="C:\dev\plugin-sdk" ^
+  -DDXSDK_DIR="C:\dev\dxsdk"
 cmake --build build --config Release
 ```
-Output: `build\Release\DefinitiveRadar-SA.asi`.
+Output: `build\DefinitiveUI-SA.asi`.
 
-## Visual Studio `.vcxproj` Mapping
-If porting into a `.vcxproj` instead of CMake:
-- Configuration Type: `DynamicLibrary (.dll)`, Target Extension: `.asi`, Platform: `Win32`.
-- C++ Language Standard: `stdcpp20`, Precompiled Header: `src\pch.h` (create via `src\pch.cpp`).
-- Defines, Include Directories, Library Directories, and `d3d9.lib; d3dx9.lib; plugin.lib` mirror `CMakeLists.txt`.
+If you already have an initialized Ninja `build\` cache, run `cmake -S . -B build && cmake --build build --config Release` without `-A Win32`.
+
+## Modloader Deployment
+Copy into `modloader\DefinitiveUI-SA\`:
+- `DefinitiveUI-SA.asi`
+- `DefinitiveUI-SA.ini`
+- `WeaponIcons.txd` (optional, for `WeaponIconsTxd = 1`)
+- `Radar.SA\` (shaders & optional custom radar TXDs)
 
 ## Assets (`CustomRadarTxd = 0` Default)
-`assets\Radar.SA\blip.txd` (132 B) and `assets\Radar.SA\map.txd` (134 B) are currently **Git LFS pointer stubs**.
-`src\config\Config.cpp` defaults `CustomRadarTxd` to `0` (`false`) so the radar falls back to stock `radar00`–`radar143` tiles until real TXD assets are placed in `Radar.SA\`.
+`assets\Radar.SA\blip.txd` and `assets\Radar.SA\map.txd` are Git LFS pointer stubs. `src\config\Config.cpp` defaults `CustomRadarTxd` to `0` (`false`) so the radar falls back to stock `radar00`–`radar143` tiles until real TXD assets are placed in `Radar.SA\`.

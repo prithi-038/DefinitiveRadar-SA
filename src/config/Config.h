@@ -1,8 +1,8 @@
 /*****************************************************************************
  *
- *  PROJECT:     DefinitiveRadar-SA
+ *  PROJECT:     DefinitiveUI-SA
  *  FILE:        src/config/Config.h
- *  PURPOSE:     Radar-only plugin configuration (stripped of menu/UI/window keys)
+ *  PURPOSE:     Unified radar + top-right HUD plugin configuration
  *
  *****************************************************************************/
 
@@ -27,6 +27,8 @@ namespace RadarConfig
     bool GetBlipEdgeFade();
     int  GetBlipIconScalePercent();
     bool GetRadarRender();
+    bool GetTopRightHud();
+    bool GetWeaponIconsTxd();
     bool GetDeIcons();
     bool GetCustomRadarTxd();
     bool GetGps();
@@ -76,6 +78,8 @@ namespace RadarConfig
     void SetShowGangZones(bool value);
     void SetBlipEdgeFade(bool value);
     void SetBlipIconScalePercent(int percent);
+    void SetTopRightHud(bool value);
+    void SetWeaponIconsTxd(bool value);
     void SetDeIcons(bool value);
     void SetCustomRadarTxd(bool value);
     void SetGps(bool value);

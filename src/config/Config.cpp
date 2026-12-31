@@ -1,8 +1,8 @@
 /*****************************************************************************
  *
- *  PROJECT:     DefinitiveRadar-SA
+ *  PROJECT:     DefinitiveUI-SA
  *  FILE:        src/config/Config.cpp
- *  PURPOSE:     Radar-only INI config (stripped of UI, localization, and window hooks)
+ *  PURPOSE:     Unified radar + top-right HUD INI config
  *
  *****************************************************************************/
 
@@ -17,7 +17,7 @@
 
 namespace RadarConfig
 {
-    static const char* s_configFileName = "DefinitiveRadar-SA.ini";
+    static const char* s_configFileName = "DefinitiveUI-SA.ini";
     static std::string s_configPath;
     static std::map<std::string, std::string> s_values;
 
@@ -27,6 +27,8 @@ namespace RadarConfig
     static bool s_blipEdgeFade     = false;
     static int  s_blipIconScalePct = 200;
     static bool s_radarRender      = true;
+    static bool s_topRightHud      = true;
+    static bool s_weaponIconsTxd   = true;
     static bool s_deIcons          = true;
     static bool s_customRadarTxd   = false; // 0 = stock radar00-radar143 (map.txd / blip.txd are Git LFS stubs)
     static bool s_gps              = true;
@@ -38,9 +40,9 @@ namespace RadarConfig
     static int  s_borderThickness  = 7;
     static int  s_offsetX          = 85;
     static int  s_offsetY          = 55;
-    static int  s_backgroundColorR = 123;
-    static int  s_backgroundColorG = 196;
-    static int  s_backgroundColorB = 249;
+    static int  s_backgroundColorR = 115;
+    static int  s_backgroundColorG = 138;
+    static int  s_backgroundColorB = 173;
     static int  s_backgroundColorA = 255;
     static int  s_circleColorR = 255;
     static int  s_circleColorG = 255;
@@ -130,8 +132,10 @@ namespace RadarConfig
 
     static void WriteConfigFile(FILE* f)
     {
-        fprintf(f, "# DefinitiveRadar-SA.ini\n\n");
+        fprintf(f, "# DefinitiveUI-SA.ini\n\n");
         fprintf(f, "RadarRender = %d\n", s_radarRender ? 1 : 0);
+        fprintf(f, "TopRightHud = %d\n", s_topRightHud ? 1 : 0);
+        fprintf(f, "WeaponIconsTxd = %d\n", s_weaponIconsTxd ? 1 : 0);
         fprintf(f, "ZoomKey = %s\n", s_zoomKeyStr.c_str());
         fprintf(f, "DeIcons = %d\n", s_deIcons ? 1 : 0);
         fprintf(f, "CustomRadarTxd = %d\n", s_customRadarTxd ? 1 : 0);
@@ -190,6 +194,8 @@ namespace RadarConfig
         auto getF = [](const char* k, float& v) { auto it = s_values.find(k); if (it != s_values.end()) v = static_cast<float>(atof(it->second.c_str())); };
 
         getB("RadarRender", s_radarRender);
+        getB("TopRightHud", s_topRightHud);
+        getB("WeaponIconsTxd", s_weaponIconsTxd);
         getB("Shape", s_shapeCircle);
         getB("Radar3D", s_radar3D);
         getB("ShowGangZones", s_showGangZones);
@@ -240,6 +246,8 @@ namespace RadarConfig
     bool GetBlipEdgeFade() { return s_blipEdgeFade; }
     int  GetBlipIconScalePercent() { return s_blipIconScalePct; }
     bool GetRadarRender() { return s_radarRender; }
+    bool GetTopRightHud() { return s_topRightHud; }
+    bool GetWeaponIconsTxd() { return s_weaponIconsTxd; }
     bool GetDeIcons() { return s_deIcons; }
     bool GetCustomRadarTxd() { return s_customRadarTxd; }
     bool GetGps() { return s_gps; }
@@ -268,6 +276,8 @@ namespace RadarConfig
     void SetShowGangZones(bool v) { s_showGangZones = v; Save(); }
     void SetBlipEdgeFade(bool v) { s_blipEdgeFade = v; Save(); }
     void SetBlipIconScalePercent(int p) { s_blipIconScalePct = (p < 25) ? 25 : ((p > 400) ? 400 : p); Save(); }
+    void SetTopRightHud(bool v) { s_topRightHud = v; Save(); }
+    void SetWeaponIconsTxd(bool v) { s_weaponIconsTxd = v; Save(); }
     void SetDeIcons(bool v) { s_deIcons = v; Save(); }
     void SetCustomRadarTxd(bool v) { s_customRadarTxd = v; Save(); }
     void SetGps(bool v) { s_gps = v; Save(); }

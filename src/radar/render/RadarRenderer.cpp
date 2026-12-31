@@ -480,10 +480,14 @@ bool RadarRenderer::InitializeResources()
         D3DXCreateTextureFromFileA(m_pd3dDevice, fallback, &m_pLineTexture);
     }
 
-    // RingPlane from blip.txd
+    // RingPlane: prefer game's loaded hud.txd (vanilla or modded), then blip.txd / PNG fallback.
     if (m_pBlipManager)
     {
-        m_pRadarRingPlaneTexture = m_pBlipManager->LoadAuxTextureFromTxd("radarRingPlane");
+        m_pRadarRingPlaneTexture = m_pBlipManager->LoadTextureFromTxdSlot("hud", "radarRingPlane");
+        if (!m_pRadarRingPlaneTexture)
+            m_pRadarRingPlaneTexture = m_pBlipManager->LoadTextureFromTxdSlot("hud", "radarringplane");
+        if (!m_pRadarRingPlaneTexture)
+            m_pRadarRingPlaneTexture = m_pBlipManager->LoadAuxTextureFromTxd("radarRingPlane");
         if (!m_pRadarRingPlaneTexture)
             m_pRadarRingPlaneTexture = m_pBlipManager->LoadAuxTextureFromTxd("RingPlane");
     }
@@ -939,6 +943,12 @@ void RadarRenderer::RenderRadarOverlays(float circleX, float circleY, float size
                 if (fillLevel > 1.0f) fillLevel = 1.0f;
                 m_pDraw->dxDrawGreenSquareFill(circleX, circleY, sizeX, sizeY, whiteTexture, tocolor(0, 255, 0, 155), fillLevel);
             }
+            if (!m_pRadarRingPlaneTexture && m_pBlipManager)
+            {
+                m_pRadarRingPlaneTexture = m_pBlipManager->LoadTextureFromTxdSlot("hud", "radarRingPlane");
+                if (!m_pRadarRingPlaneTexture)
+                    m_pRadarRingPlaneTexture = m_pBlipManager->LoadTextureFromTxdSlot("hud", "radarringplane");
+            }
             if (m_pRadarRingPlaneTexture)
             {
                 float rollAngle = m_cachedRollAngle;
@@ -1085,9 +1095,10 @@ void RadarRenderer::RenderRadarSprites(float circleX, float circleY, float sizeX
             CRGBA(255, 255, 255, 255));
     }
 
+    StockRadarPlane plane;
+    bool hasPlane = false;
     if (m_pBlipManager && !m_bSettingsPreview)
     {
-        StockRadarPlane plane;
         plane.cx = circleX + sizeX * 0.5f;
         plane.cy = circleY + sizeY * 0.5f;
         plane.half = sizeX * 0.5f;
@@ -1119,11 +1130,18 @@ void RadarRenderer::RenderRadarSprites(float circleX, float circleY, float sizeX
             plane.use3D = (plane.rtWidth >= 1.0f && plane.rtHeight >= 1.0f);
         }
 
+        hasPlane = true;
         m_pBlipManager->DrawStockOverlay(plane, m_bShowGangZones && GameState::ShouldDrawRadarMap());
     }
 
     if (!m_bSettingsPreview)
         RenderAirstrips(circleX, circleY, sizeX, sizeY);
+
+    // Draw player arrow strictly last when using the Blip RT (outdoors) and not in a plane;
+    // indoors, InvokeHudBlips() calls stock CRadar::DrawBlips() which already draws it.
+    if (hasPlane && m_pBlipManager && UsesCircularBlipRenderTarget() && !m_cachedIsInPlane)
+        m_pBlipManager->DrawPlayerArrowOverlay(plane);
+
     RwRenderStateSet(rwRENDERSTATETEXTURERASTER, savedRwRaster);
     BlipManager::PopDeIcons();
 }
@@ -1242,63 +1260,62 @@ void RadarRenderer::RenderAirstrips(float circleX, float circleY, float sizeX, f
         cameraPos, cameraRot, camState.fov, m_nearPlane, m_farPlane,
         rtWidth, rtHeight, sizeX, sizeY, minOffset, maxOffset, screenAspect);
 
-    float offset = 0.0f;
-    if (hasRange && maxOffset > minOffset)
-    {
-        const float range = maxOffset - minOffset;
-        const float animLen = range * 0.75f;
-        const float centerOffset = (minOffset + maxOffset) * 0.5f;
-        const float t = static_cast<float>(CTimer::m_snTimeInMilliseconds) / 350.0f;
-        const float tSmooth = 0.5f + 0.5f * sinf(t * 6.283185307f);
-        offset = (centerOffset - animLen * 0.5f) + animLen * tSmooth;
-    }
-
-    float animCircleX = 0.0f, animCircleY = 0.0f;
-    const bool lightPosOk = WorldToCircleOffset(
-        strip.posX + offset * cosD, strip.posY + offset * sinD,
-        cameraPos, cameraRot, camState.fov, m_nearPlane, m_farPlane,
-        rtWidth, rtHeight, sizeX, sizeY, animCircleX, animCircleY, screenAspect);
-
-    if (airstripCenterVisible && lightPosOk)
-    {
-        circleScreenX = centerX + animCircleX;
-        circleScreenY = centerY + animCircleY;
-    }
-    else if (airstripCenterVisible)
-    {
-        circleScreenX = centerX + airstripCenterCircleX;
-        circleScreenY = centerY + airstripCenterCircleY;
-    }
-    else
-    {
-        const float orbitAngle = atan2f(dy, dx);
-        float innerRadius = rangeRadius - iconSize;
-        if (innerRadius < 10.0f)
-            innerRadius = 10.0f;
-        circleScreenX = centerX + cosf(orbitAngle) * innerRadius;
-        circleScreenY = centerY + sinf(orbitAngle) * innerRadius;
-    }
-
     const float iconMargin = iconSize * 0.6f;
     const float innerHalfX = (halfX > iconMargin) ? (halfX - iconMargin) : halfX;
     const float innerHalfY = (halfY > iconMargin) ? (halfY - iconMargin) : halfY;
-    const bool neededClamp = !RadarGeometry::IsInsideOrbit(
-        circleScreenX, circleScreenY, centerX, centerY, innerHalfX, innerHalfY, useSquareOrbit);
     const bool trajectoryVisible = hasRange && (maxOffset > minOffset);
-    const bool switchToRunway = neededClamp && !trajectoryVisible;
-    if (neededClamp)
+
+    if (!trajectoryVisible)
     {
-        if (switchToRunway)
+        float rx = centerX + airstripCenterCircleX;
+        float ry = centerY + airstripCenterCircleY;
+        if (!airstripCenterVisible)
         {
-            circleScreenX = centerX + airstripCenterCircleX;
-            circleScreenY = centerY + airstripCenterCircleY;
+            const float orbitAngle = atan2f(dy, dx);
+            float innerRadius = rangeRadius - iconSize;
+            if (innerRadius < 10.0f)
+                innerRadius = 10.0f;
+            rx = centerX + cosf(orbitAngle) * innerRadius;
+            ry = centerY + sinf(orbitAngle) * innerRadius;
         }
-        RadarGeometry::ClampToOrbit(circleScreenX, circleScreenY, centerX, centerY,
-                                    innerHalfX, innerHalfY, circleScreenX, circleScreenY, useSquareOrbit);
+        RadarGeometry::ClampToOrbit(rx, ry, centerX, centerY, innerHalfX, innerHalfY, rx, ry, useSquareOrbit);
+        drawRotated(RADAR_SPRITE_RUNWAY, rx, ry, rotation);
+        return;
     }
 
-    drawRotated(switchToRunway ? RADAR_SPRITE_RUNWAY : RADAR_SPRITE_LIGHT,
-                circleScreenX, circleScreenY, neededClamp ? rotation : 0.0f);
+    // Draw three evenly spaced yellow runway lights pulsing sequentially along the visible strip.
+    constexpr int kDotCount = 3;
+    const float range = maxOffset - minOffset;
+    const float span = range * 0.75f;
+    const float centerOffset = (minOffset + maxOffset) * 0.5f;
+    const float startOffset = centerOffset - span * 0.5f;
+    const int activeDot = static_cast<int>((CTimer::m_snTimeInMilliseconds / 220u) % kDotCount);
+
+    for (int d = 0; d < kDotCount; ++d)
+    {
+        const float frac = static_cast<float>(d) / static_cast<float>(kDotCount - 1);
+        const float dotOffset = startOffset + span * frac;
+        float dotX = 0.0f, dotY = 0.0f;
+        if (!WorldToCircleOffset(
+                strip.posX + dotOffset * cosD, strip.posY + dotOffset * sinD,
+                cameraPos, cameraRot, camState.fov, m_nearPlane, m_farPlane,
+                rtWidth, rtHeight, sizeX, sizeY, dotX, dotY, screenAspect))
+            continue;
+
+        float sx = centerX + dotX;
+        float sy = centerY + dotY;
+        if (!RadarGeometry::IsInsideOrbit(sx, sy, centerX, centerY, innerHalfX, innerHalfY, useSquareOrbit))
+            continue;
+
+        const unsigned char alpha = (d == activeDot) ? 255 : 150;
+        if (CRadar::RadarBlipSprites)
+        {
+            const unsigned half = (std::max)(1u, static_cast<unsigned>(iconSize * 0.5f));
+            CRadar::DrawRotatingRadarSprite(
+                &CRadar::RadarBlipSprites[RADAR_SPRITE_LIGHT],
+                sx, sy, 0.0f, half, half, CRGBA(255, 255, 255, alpha));
+        }
+    }
 }
 
 void RadarRenderer::RenderMissiles(float circleX, float circleY, float sizeX, float sizeY)
@@ -1725,7 +1742,7 @@ void RadarRenderer::dxDrawRenderDebugMemory()
         return;
 
     // EnumProcessModules every frame tanks FPS — refresh stats ~1 Hz.
-    static const char s_targetModuleName[] = "DefinitiveRadar-SA.asi";
+    static const char s_targetModuleName[] = "DefinitiveUI-SA.asi";
     static SIZE_T s_sizeMb = 0, s_sizeKb = 0, s_processMb = 0;
     static DWORD s_lastSampleMs = 0;
     const DWORD now = GetTickCount();
